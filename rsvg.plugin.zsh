@@ -1,32 +1,105 @@
+#!/bin/zsh
+
 # rsvg-convert Oh My Zsh Plugin
 
-A lightweight Oh My Zsh plugin to simplify SVG to PNG conversions using `rsvg-convert`.
+# ------------------------------------------------------------------------------
+# Functions
+# ------------------------------------------------------------------------------
 
-## Features
+# Help function
+rsvg_help() {
+  cat <<EOF
+rsvg-convert Oh My Zsh Plugin - Usage:
 
-- `rsvg_help`: Display usage information.
-- `rsvg_png <file> [flags]`: Convert an SVG to a standard PNG.
-- `rsvg_highres <file> [flags]`: Convert an SVG to a high-resolution (300 DPI) PNG.
-- `rsvg_batch <dir>`: Batch convert all `.svg` files in a directory to `.png`.
+  rsvg_help                Display this help message.
+  rsvg_png <file> [flags]  Convert SVG to PNG (standard DPI).
+  rsvg_dpi <file> [dpi]    Convert SVG to PNG with specified DPI (defaults to 300).
+  rsvg_batch <dir>         Batch convert all SVGs in a directory.
 
-## Installation
+Examples:
+  rsvg_png icon.svg --background-color=white
+  rsvg_dpi logo.svg 150
+  rsvg_dpi logo.svg       # Defaults to 300 DPI
+  rsvg_batch ./assets/
 
-1. Clone this repository into your Oh My Zsh custom plugins directory:
-   ```bash
-   git clone https://github.com/jmcombs/omz-plugin-rsvg.git ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/rsvg
-   ```
+Requirements: rsvg-convert must be installed.
+EOF
+}
 
-2. Add `rsvg` to your `plugins` list in your `.zshrc`:
-   ```bash
-   plugins=(... rsvg)
-   ```
+# PNG conversion function (standard DPI)
+rsvg_png() {
+  if [[ -z "$1" ]]; then
+    echo "Error: No input file provided."
+    echo "Usage: rsvg_png <file> [extra_flags]"
+    return 1
+  fi
 
-3. Restart your terminal or run `source ~/.zshrc`.
+  local input="$1"
+  shift
+  local output="${input%.*}.png"
 
-## Requirements
+  if [[ ! -f "$input" ]]; then
+    echo "Error: File '$input' not found."
+    return 1
+  fi
 
-- `rsvg-convert` (part of the `librsvg` package) must be installed and available in your `$PATH`.
+  rsvg-convert "$input" "$@" --output="$output"
+}
 
-## License
+# DPI conversion function
+rsvg_dpi() {
+  if [[ -z "$1" ]]; then
+    echo "Error: No input file provided."
+    echo "Usage: rsvg_dpi <file> [dpi] [extra_flags]"
+    return 1
+  fi
 
-MIT
+  local input="$1"
+  local dpi=""
+  local extra_args=()
+
+  # Check if the second argument is a number (the DPI)
+  if [[ -n "$2" && "$2" =~ ^[0-9]+$ ]]; then
+    dpi="$2"
+    shift 2
+    extra_args=("$@")
+  else
+    dpi="300"
+    extra_args=("$@")
+  fi
+
+  local output="${input%.*}_dpi${dpi}.png"
+
+  if [[ ! -f "$input" ]]; then
+    echo "Error: File '$input' not found."
+    return 1
+  fi
+
+  rsvg-convert "$input" "${extra_args[@]}" --dpi-x="$dpi" --dpi-y="$dpi" --output="$output"
+}
+
+# Batch conversion function
+rsvg_batch() {
+  local target_dir="${1:-.}"
+
+  if [[ ! -d "$target_dir" ]]; then
+    echo "Error: Directory '$target_dir' not found."
+    return 1
+  fi
+
+  echo "Batch converting SVGs in $target_dir..."
+  for svg in "$target_dir"/*.svg(N); do
+    local output="${svg%.*}.png"
+    echo "Converting $svg -> $output"
+    rsvg-convert "$svg" --output="$output"
+  done
+}
+
+# ------------------------------------------------------------------------------
+# Autocompletion
+# ------------------------------------------------------------------------------
+
+# Attempt to load rsvg-convert completions if they exist
+if command -v rsvg-convert &> /dev/null; then
+    : 
+fi
